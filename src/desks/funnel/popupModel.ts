@@ -117,7 +117,11 @@ export function modelFromAccounts(row: AccountsQueueRow): PopupModel {
       { label: 'Boxes', value: boxesText(row.boxes) },
       { label: 'Buyer rate', value: rupees(m.buyerRate?.ratePaise) },
       { label: 'Seller net rate', value: rupees(m.sellerNetRate?.ratePaise) },
-      { label: 'Order total', value: rupees(m.orderTotalPaise) },
+      // A payment flagged for a refund check is a claim, not an order: the figure is what he said he sent.
+      {
+        label: row.kind === 'claim' ? 'Amount sent' : 'Order total',
+        value: rupees(m.orderTotalPaise),
+      },
     ],
     tags: row.tags,
     due: row.due,

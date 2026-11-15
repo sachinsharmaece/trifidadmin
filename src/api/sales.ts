@@ -875,7 +875,7 @@ export function markOrderDelivered(
 export function cancelUnpaidOrder(
   accessToken: string,
   soId: string,
-  input: { callNote: string },
+  input: { callNote: string; reasonCode?: string },
 ): Promise<{ cancelled: true }> {
   return apiFetch(`/staff/sales/orders/${soId}/cancel`, {
     method: 'POST',

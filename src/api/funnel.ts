@@ -216,6 +216,30 @@ export async function probeFunnelEnabled(accessToken: string): Promise<boolean> 
 }
 
 /**
+ * Funnel Phase 5 — what the inline forms need that is data, not code: the TriFid bank accounts Sales
+ * may pick for a payment, and the reasons for a buyer dropping out after yes. `paymentMakerChecker`
+ * says whether Gate A is on, so the drop-out form knows to ask for a coded reason.
+ */
+export interface FunnelFormOptions {
+  paymentMakerChecker: boolean;
+  banks: Array<{ id: string; label: string; bankName: string; accountLast4: string }>;
+  b6LeakReasons: Array<{ code: string; label: string; list: 'after_yes' | 'standard' }>;
+}
+
+export function getFunnelFormOptions(accessToken: string): Promise<FunnelFormOptions> {
+  return apiFetch('/staff/funnel/form-options', { accessToken });
+}
+
+/** The server switches a screen needs to know about (booleans only). Off unless the server says on. */
+export interface ServerSwitches {
+  paymentMakerChecker: boolean;
+}
+
+export function getServerSwitches(accessToken: string): Promise<ServerSwitches> {
+  return apiFetch('/staff/switches', { accessToken });
+}
+
+/**
  * Presses a live action: the method and path are the ones the SERVER put on the row (the existing
  * endpoint the desk's own button calls), so the funnel holds no second copy of any route. Every
  * state-changing call carries a fresh Idempotency-Key.

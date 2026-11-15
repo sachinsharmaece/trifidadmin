@@ -4,10 +4,12 @@ import { callFunnelAction, type FunnelRowAction } from '../../api/funnel';
 import { ApiError } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/ui/Button';
+import { useFormOptions } from '../../lib/useFormOptions';
 import {
   handlingFor,
   initialValues,
   missingField,
+  NEEDS_FORM_OPTIONS,
   type FormField,
   type FormValues,
   type InlineForm,
@@ -58,6 +60,20 @@ function FieldInput({
           value={String(value)}
           onChange={(event) => onChange(event.target.value)}
         />
+      ) : field.kind === 'select' ? (
+        <select
+          id={id}
+          className={FIELD}
+          value={String(value)}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Choose…</option>
+          {(field.options ?? []).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       ) : (
         <input
           id={id}
@@ -165,13 +181,19 @@ export function ActionPanel({
   onActed: (action: FunnelRowAction) => Promise<void>;
 }) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // The bank list and the drop-out reasons are read only when a live action that uses them is here.
+  const form = useFormOptions(
+    model.actions.some((a) => a.state === 'live' && NEEDS_FORM_OPTIONS.has(a.key)),
+  );
   if (model.actions.length === 0) {
     return <p className="text-sm text-slate-500">Nothing to press at this stage.</p>;
   }
   return (
     <ul className="flex min-w-0 flex-col gap-3">
       {model.actions.map((action) => {
-        const handling = handlingFor(action, { kind: model.ctx.kind });
+        const handling = handlingFor(action, { kind: model.ctx.kind }, form.options);
+        // Its form is drawn from the options: hold the button for the moment they take to arrive.
+        const waitingForOptions = NEEDS_FORM_OPTIONS.has(action.key) && form.status === 'loading';
         if (action.state === 'live' && handling?.type === 'desk') {
           return (
             <li key={action.key} className="min-w-0">
@@ -190,6 +212,7 @@ export function ActionPanel({
                 variant={handling.danger ? 'danger' : 'primary'}
                 className={`${TAP} w-full sm:w-auto`}
                 aria-expanded={open}
+                disabled={waitingForOptions}
                 onClick={() => setActiveKey(open ? null : action.key)}
               >
                 {action.label}

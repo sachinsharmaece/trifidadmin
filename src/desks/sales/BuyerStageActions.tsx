@@ -32,6 +32,8 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Input, Select } from '../../components/ui/Input';
 import { PERMISSIONS } from '../../lib/permissions';
+import { orderedLeakReasons, useFormOptions } from '../../lib/useFormOptions';
+import { useSwitches } from '../../lib/useSwitches';
 import { deliveryBandLabel, expiryBandLabel, formatRupees, moqBandLabel } from '../../lib/labels';
 
 /**
@@ -865,6 +867,7 @@ export function RateChangeActions({
 /** Payment pending → Paid: Sales takes the UTR, posts the receipt and releases the PO. */
 export function MarkPaidButton({ order, onDone }: { order: SalesOrderRow; onDone: () => void }) {
   const { hasPermission } = useAuth();
+  const { paymentMakerChecker } = useSwitches();
   const [open, setOpen] = useState(false);
   const [utr, setUtr] = useState('');
   const submit = useAction(async (token, callNote) => {
@@ -872,6 +875,15 @@ export function MarkPaidButton({ order, onDone }: { order: SalesOrderRow; onDone
     return `Marked paid — ${result.poNo} released.`;
   }, onDone);
   if (!hasPermission(PERMISSIONS.SALES_MARK_PAID)) return null;
+  // Gate A (PAYMENT_MAKER_CHECKER): Sales no longer marks an order paid. He enters the payment
+  // details in the buyer funnel and a different person in Accounts confirms them.
+  if (paymentMakerChecker) {
+    return (
+      <span className="text-xs text-slate-500">
+        Enter the payment details in the buyer funnel — Accounts confirms them.
+      </span>
+    );
+  }
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -919,6 +931,7 @@ export function MarkBilledButton({
   skipSteps?: boolean;
 }) {
   const { hasPermission } = useAuth();
+  const { paymentMakerChecker } = useSwitches();
   const [open, setOpen] = useState(false);
   const [legOneRef, setLegOneRef] = useState('');
   const [invoiceNo, setInvoiceNo] = useState('');
@@ -952,6 +965,8 @@ export function MarkBilledButton({
   ) {
     return null;
   }
+  // Gate A: the dock records the goods and Purchase applies the result; Sales cannot skip past them.
+  if (skipSteps && paymentMakerChecker) return null;
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -1176,8 +1191,18 @@ export function MarkDeliveredButton({
 /** Payment pending → cancelled, before any money is posted. */
 export function CancelOrderButton({ order, onDone }: { order: SalesOrderRow; onDone: () => void }) {
   const [open, setOpen] = useState(false);
+  // Gate A: the reason is one of a list, and a payment he already sent is flagged for Accounts.
+  const { paymentMakerChecker } = useSwitches();
+  const { options } = useFormOptions(paymentMakerChecker);
+  const [reasonCode, setReasonCode] = useState('');
   const submit = useAction(async (token, callNote) => {
-    await cancelUnpaidOrder(token, order.soId, { callNote });
+    if (paymentMakerChecker && !reasonCode) {
+      throw new ActionRefused('Choose why he dropped out.');
+    }
+    await cancelUnpaidOrder(token, order.soId, {
+      callNote,
+      ...(paymentMakerChecker ? { reasonCode } : {}),
+    });
     return `${order.soNo} cancelled.`;
   }, onDone);
   return (
@@ -1193,10 +1218,32 @@ export function CancelOrderButton({ order, onDone }: { order: SalesOrderRow; onD
         onClose={() => setOpen(false)}
         onSubmit={submit}
       >
-        <p className="text-sm text-slate-600">
-          Only possible while no money is posted or claimed against it. Nothing is counted against
-          him.
-        </p>
+        {paymentMakerChecker ? (
+          <>
+            <p className="text-sm text-slate-600">
+              Only possible while no money is posted. A payment he has already sent is flagged for
+              Accounts to check for a refund.
+            </p>
+            <Select
+              label="Why he dropped out"
+              required
+              value={reasonCode}
+              onChange={(event) => setReasonCode(event.target.value)}
+            >
+              <option value="">Choose…</option>
+              {orderedLeakReasons(options?.b6LeakReasons ?? []).map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : (
+          <p className="text-sm text-slate-600">
+            Only possible while no money is posted or claimed against it. Nothing is counted against
+            him.
+          </p>
+        )}
       </ActionModal>
     </>
   );

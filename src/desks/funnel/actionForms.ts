@@ -1,4 +1,5 @@
-import type { FunnelRow, FunnelRowAction } from '../../api/funnel';
+import type { FunnelFormOptions, FunnelRow, FunnelRowAction } from '../../api/funnel';
+import { orderedLeakReasons } from '../../lib/useFormOptions';
 
 /**
  * Funnel Phase 3 — how a live action is pressed from the popup.
@@ -10,7 +11,7 @@ import type { FunnelRow, FunnelRowAction } from '../../api/funnel';
  * pile confirmation, a dispatch…) is not copied here; it opens that screen.
  */
 
-export type FieldKind = 'text' | 'textarea' | 'number' | 'date' | 'checkbox' | 'rupees';
+export type FieldKind = 'text' | 'textarea' | 'number' | 'date' | 'checkbox' | 'rupees' | 'select';
 
 export interface FormField {
   name: string;
@@ -18,6 +19,8 @@ export interface FormField {
   kind: FieldKind;
   required?: boolean;
   hint?: string;
+  /** For a `select`: the choices, as the server listed them. */
+  options?: Array<{ value: string; label: string }>;
 }
 
 export type FormValues = Record<string, string | boolean>;
@@ -214,12 +217,107 @@ const DESK: Record<string, DeskLink> = {
 /** A buyer's yes takes his choice of quotes on an ask; on a pile deal it is one word. */
 const BUYER_YES_ASK = open('Open his file', (row) => `/sales/buyers/${row.party?.id ?? ''}`);
 
+// ---------------------------------------------------------------------------
+// Funnel Phase 5 — the forms that change with a server switch (Gate A, maker-checker).
+// ---------------------------------------------------------------------------
+
+/** The action keys whose form uses the bank list or the drop-out reasons. */
+export const NEEDS_FORM_OPTIONS: ReadonlySet<string> = new Set(['payment_details', 'b6_leak']);
+
+/**
+ * Sales enters the payment details: which TriFid bank it went into, the UTR, the amount. The amount is
+ * left empty for "the whole balance of the order"; the bank is asked for only when Accounts has a list.
+ */
+function gatePaymentDetailsForm(options: FunnelFormOptions | null): InlineForm {
+  const banks = options?.banks ?? [];
+  const fields: FormField[] = [];
+  if (banks.length > 0) {
+    fields.push({
+      name: 'bankAccountId',
+      label: 'TriFid bank account it went into',
+      kind: 'select',
+      required: true,
+      options: banks.map((b) => ({
+        value: b.id,
+        label: `${b.label} (${b.bankName} ••${b.accountLast4})`,
+      })),
+    });
+  }
+  fields.push(
+    { name: 'utr', label: 'UTR he gave you', kind: 'text', required: true },
+    {
+      name: 'amount',
+      label: 'Amount he sent (₹)',
+      kind: 'rupees',
+      hint: 'Leave empty for the whole balance of this order.',
+    },
+    callNote,
+  );
+  return {
+    type: 'form',
+    submitLabel: 'Send for Accounts to confirm',
+    fields,
+    build: (values) => ({
+      utr: text(values, 'utr'),
+      ...(text(values, 'amount') ? { amountPaise: Math.round(Number(values.amount) * 100) } : {}),
+      ...(text(values, 'bankAccountId') ? { bankAccountId: text(values, 'bankAccountId') } : {}),
+      callNote: text(values, 'callNote'),
+    }),
+  };
+}
+
+/** He dropped out after saying yes. With Gate A on the reason is one of a list, not free text. */
+function codedDropOutForm(options: FunnelFormOptions): InlineForm {
+  return {
+    type: 'form',
+    submitLabel: 'He dropped out',
+    danger: true,
+    fields: [
+      {
+        name: 'reasonCode',
+        label: 'Why he dropped out',
+        kind: 'select',
+        required: true,
+        options: orderedLeakReasons(options.b6LeakReasons).map((r) => ({
+          value: r.code,
+          label: r.label,
+        })),
+      },
+      callNote,
+    ],
+    build: (values) => ({
+      reasonCode: text(values, 'reasonCode'),
+      callNote: text(values, 'callNote'),
+    }),
+  };
+}
+
+/**
+ * How to press an action. `options` is what the server says about the bank list, the reasons and
+ * whether Gate A is on; without it a form is the one the funnel had before Phase 5, and the server
+ * decides what is accepted.
+ */
 export function handlingFor(
-  action: Pick<FunnelRowAction, 'key'>,
+  action: Pick<FunnelRowAction, 'key'> & Partial<Pick<FunnelRowAction, 'call'>>,
   row: Pick<FunnelRow, 'kind'>,
+  options: FunnelFormOptions | null = null,
 ): ActionHandling | null {
   if (action.key === 'buyer_yes') {
     return row.kind === 'ask' ? BUYER_YES_ASK : buyerWord('He says yes');
+  }
+  const path = action.call?.path ?? '';
+  // The route the server put on the row says which version of the step is live.
+  if (action.key === 'payment_details' && path.endsWith('/payment-details')) {
+    return gatePaymentDetailsForm(options);
+  }
+  if (action.key === 'accounts_confirm' && path.endsWith('/confirm-payment')) {
+    return {
+      ...(INLINE.accounts_confirm as InlineForm),
+      submitLabel: 'Confirm and release the PO',
+    };
+  }
+  if (action.key === 'b6_leak' && options?.paymentMakerChecker) {
+    return codedDropOutForm(options);
   }
   return INLINE[action.key] ?? DESK[action.key] ?? null;
 }
