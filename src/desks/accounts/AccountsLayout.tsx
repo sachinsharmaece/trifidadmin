@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getAccountsSnapshot } from '../../api/accounts';
 import { ApiError } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
 import { PERMISSIONS } from '../../lib/permissions';
+import { useFunnelEnabled } from '../../lib/useFunnelEnabled';
 import { AccountsProvider, useAccounts } from './AccountsContext';
 import type { Model } from './model';
 import type { AccountsSnapshot } from './types';
@@ -80,6 +81,9 @@ const NAV: Array<[string, Array<[string, string, (m: Model) => number | null]>]>
 function Rail() {
   const { m, go } = useAccounts();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // Funnel Phase 3 — the desk's own steps from the funnel; drawn only while the server switch is on.
+  const funnelOn = useFunnelEnabled();
   // /accounts → '' ; /accounts/bank → 'bank' ; /accounts/so/SO-1 → 'so' (no rail item, as in the template)
   const here = pathname.replace(/^\/accounts\/?/, '').split('/')[0] ?? '';
   return (
@@ -107,6 +111,14 @@ function Rail() {
           })}
         </div>
       ))}
+      {funnelOn ? (
+        <div>
+          <div className="railgroup">Funnel</div>
+          <button type="button" onClick={() => navigate('/funnel/accounts')}>
+            <span>Funnel queue</span>
+          </button>
+        </div>
+      ) : null}
     </nav>
   );
 }

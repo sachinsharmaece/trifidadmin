@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getComplaintQueue, getMspQueue } from '../../api/sales';
 import { useAuth } from '../../auth/AuthContext';
 import { DeskTabs } from '../../components/DeskTabs';
+import { useFunnelEnabled } from '../../lib/useFunnelEnabled';
 
 interface NavCounts {
   msp: number;
@@ -53,10 +54,19 @@ const ITEMS: Array<{ to: string; label: string; end?: boolean; countKey?: keyof 
  */
 export function SalesNav() {
   const counts = useNavCounts();
+  // Funnel Phase 3 — "Buyer funnels" appears only while the server's funnel switch is on.
+  const funnels = useFunnelEnabled();
+  const items: typeof ITEMS = funnels
+    ? ITEMS.flatMap((item) =>
+        item.to === '/sales/funnel'
+          ? [item, { to: '/sales/funnels', label: 'Buyer funnels' }]
+          : [item],
+      )
+    : ITEMS;
   return (
     <DeskTabs
       label="Sales screens"
-      items={ITEMS.map((item) => ({
+      items={items.map((item) => ({
         to: item.to,
         label: item.label,
         end: item.end,

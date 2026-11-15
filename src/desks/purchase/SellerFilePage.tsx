@@ -21,6 +21,7 @@ import { RaiseQuoteForm } from './RaiseQuoteForm';
 import { SellerDealershipsCard } from './SellerDealershipsCard';
 import { CatalogueCompanyGroup } from './CatalogueProductRow';
 import { formatDate } from '../../lib/dates';
+import { FunnelLink } from '../funnel/FunnelLink';
 
 export function SellerFilePage() {
   const { id } = useParams<{ id: string }>();
@@ -46,6 +47,9 @@ export function SellerFilePage() {
                 {file.ownerName} · <span className="font-mono">{file.gstin}</span> · licence{' '}
                 <span className="font-mono">{file.licenceNo}</span> · since {formatDate(file.since)}
               </p>
+              <div className="mt-2">
+                <FunnelLink to={`/purchase/funnels/${id}`}>Open his funnel</FunnelLink>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 md:grid-cols-5">

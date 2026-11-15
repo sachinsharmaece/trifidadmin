@@ -13,6 +13,7 @@ import { useAsyncData } from '../../lib/useAsyncData';
 import { useAuth } from '../../auth/AuthContext';
 import { DropdownCard } from '../../components/DropdownCard';
 import { Card } from '../../components/ui/Card';
+import { FunnelLink } from '../funnel/FunnelLink';
 import { BuyerDetailsCard } from '../../components/buyer/BuyerDetailsCard';
 import { PushToPurchaseCard } from '../../components/push/PushToPurchaseCard';
 import { BoardForHimBody, NotApprovedNote } from './SalesCallWorkspacePage';
@@ -119,6 +120,7 @@ export function SalesBuyerFilePage() {
                 >
                   Log an outgoing call
                 </Button>
+                <FunnelLink to={`/sales/funnels/${buyerId}`}>Open his funnel</FunnelLink>
               </div>
             </div>
 

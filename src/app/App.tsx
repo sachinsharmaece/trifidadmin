@@ -80,6 +80,12 @@ import { FounderDeskPage } from '../desks/founder/FounderDeskPage';
 // /enquiries routes below; restore these imports alongside them.
 // import { EnquiriesPage } from '../desks/enquiries/EnquiriesPage';
 // import { EnquiryDetailPage } from '../desks/enquiries/EnquiryDetailPage';
+import {
+  AccountsQueuePage,
+  LogisticsQueuePage,
+  PurchaseFunnelsPage,
+  SalesFunnelsPage,
+} from '../desks/funnel/FunnelRoutes';
 import { PERMISSIONS } from '../lib/permissions';
 import { HomeRedirect } from '../auth/homePath';
 
@@ -301,6 +307,8 @@ export function App() {
           <Route path="sellers" element={<SellersPage />} />
           <Route path="add-seller" element={<AddSellerPage />} />
           <Route path="sellers/:id" element={<SellerFilePage />} />
+          <Route path="funnels" element={<PurchaseFunnelsPage />} />
+          <Route path="funnels/:sellerId" element={<PurchaseFunnelsPage />} />
           <Route path="from-sales" element={<FromSalesPage />} />
           <Route path="from-sales/:pushId" element={<FromSalesDetailPage />} />
           <Route path="sellers/:id/catalogue/new" element={<AddCatalogueEntryPage />} />
@@ -324,6 +332,8 @@ export function App() {
           <Route path="funnel" element={<SalesFunnelPage />} />
           <Route path="funnel/asked" element={<SalesFunnelAskedPage />} />
           <Route path="funnel/rate-held" element={<SalesFunnelRateHeldPage />} />
+          <Route path="funnels" element={<SalesFunnelsPage />} />
+          <Route path="funnels/:buyerId" element={<SalesFunnelsPage />} />
           <Route path="products" element={<SalesProductsPage />} />
           <Route path="products/:productId" element={<SalesProductDetailPage />} />
           <Route path="pools" element={<SalesPoolsPage />} />
@@ -346,6 +356,27 @@ export function App() {
             >
               <AppShell>
                 <RegistersPage />
+              </AppShell>
+            </RequireAuth>
+          }
+        />
+        {/* Funnel Phase 3 — each desk's own steps from the funnel; hidden while the server switch is off. */}
+        <Route
+          path="/funnel/accounts"
+          element={
+            <RequireAuth permission={PERMISSIONS.CHAIN_READ_FULL}>
+              <AppShell>
+                <AccountsQueuePage />
+              </AppShell>
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/funnel/logistics"
+          element={
+            <RequireAuth permission={PERMISSIONS.LOGISTICS_READ}>
+              <AppShell>
+                <LogisticsQueuePage />
               </AppShell>
             </RequireAuth>
           }

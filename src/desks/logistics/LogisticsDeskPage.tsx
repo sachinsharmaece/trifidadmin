@@ -19,6 +19,7 @@ import { Table, Th, Td } from '../../components/ui/Table';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { FunnelLink } from '../funnel/FunnelLink';
 
 /**
  * New — M7. The Logistics desk in full: transporter master, hub position
@@ -30,7 +31,10 @@ import { Badge } from '../../components/ui/Badge';
 export function LogisticsDeskPage() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-slate-900">Logistics</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold text-slate-900">Logistics</h1>
+        <FunnelLink to="/funnel/logistics">Funnel queue</FunnelLink>
+      </div>
       <DashboardSection />
       <TransporterSection />
       <GoodsInSection />

@@ -13,6 +13,8 @@ import { countPendingRegistrations } from '../../api/onboarding';
 import { listPurchasePushes } from '../../api/push';
 import { useAuth } from '../../auth/AuthContext';
 import { DeskTabs } from '../../components/DeskTabs';
+import { PERMISSIONS } from '../../lib/permissions';
+import { useFunnelEnabled } from '../../lib/useFunnelEnabled';
 
 interface NavCounts {
   demand: number;
@@ -112,10 +114,16 @@ const ITEMS: Array<{ to: string; label: string; end?: boolean; countKey?: keyof 
  */
 export function PurchaseNav() {
   const counts = useNavCounts();
+  const { hasPermission } = useAuth();
+  // Funnel Phase 3 — "Seller funnels" appears only while the server's funnel switch is on.
+  const funnels = useFunnelEnabled() && hasPermission(PERMISSIONS.FUNNEL_READ);
+  const items: typeof ITEMS = funnels
+    ? [...ITEMS, { to: '/purchase/funnels', label: 'Seller funnels' }]
+    : ITEMS;
   return (
     <DeskTabs
       label="Purchase screens"
-      items={ITEMS.map((item) => ({
+      items={items.map((item) => ({
         to: item.to,
         label: item.label,
         end: item.end,
