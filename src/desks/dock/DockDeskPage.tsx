@@ -9,6 +9,7 @@ import { Card } from '../../components/ui/Card';
 import { DevNote } from '../../components/dev/DevNote';
 import { Input, Select } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
+import { DocumentField, useFileMissing } from '../../components/DocumentField';
 
 const REASON_CODES = [
   'case_count_short',
@@ -224,6 +225,8 @@ function MovementSection() {
   const [driverMobile, setDriverMobile] = useState('');
   const [freightTerms, setFreightTerms] = useState<'prepaid' | 'to_pay'>('to_pay');
   const [freightRupees, setFreightRupees] = useState('0');
+  const [photoRef, setPhotoRef] = useState('');
+  const photoMissing = useFileMissing(photoRef);
   const [result, setResult] = useState<{ movementId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -231,6 +234,10 @@ function MovementSection() {
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
     setError(null);
+    if (photoMissing) {
+      setError('Attach the photo of the LR slip or the bus ticket.');
+      return;
+    }
     setSubmitting(true);
     try {
       setResult(
@@ -243,6 +250,7 @@ function MovementSection() {
             busNo: mode === 'bus' ? busNo : undefined,
             driver: mode === 'bus' ? driver : undefined,
             driverMobile: mode === 'bus' ? driverMobile : undefined,
+            ...(photoRef ? { photoRef } : {}),
             freightTerms,
             freightAmountPaise: Math.round(Number(freightRupees) * 100),
           }),
@@ -353,6 +361,12 @@ function MovementSection() {
           step="0.01"
           value={freightRupees}
           onChange={(e) => setFreightRupees(e.target.value)}
+        />
+        <DocumentField
+          label="Photo of the LR slip or bus ticket"
+          purpose="dispatch_photo"
+          value={photoRef}
+          onChange={setPhotoRef}
         />
 
         {error && (

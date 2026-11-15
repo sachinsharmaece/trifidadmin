@@ -26,6 +26,8 @@ export type ErrorCode =
   | 'CONFIRMATION_REQUIRED'
   // 29 Oct — a product something live still points at; meta.reasons says what.
   | 'PRODUCT_IN_USE'
+  // Funnel Phase 6 — no file storage is set up on the server (production, for now).
+  | 'FILE_STORAGE_NOT_CONFIGURED'
   | 'INTERNAL_ERROR'
   | 'NETWORK_ERROR'; // client-only: fetch itself failed, no response came back
 

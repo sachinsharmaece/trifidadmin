@@ -38,6 +38,8 @@ vi.mock('../src/api/sales', async (importOriginal) => ({
   cancelUnpaidOrder: vi.fn(),
 }));
 
+const NO_SWITCHES = { paymentMakerChecker: false, fileStorage: false, requireDocumentFiles: false };
+
 const OPTIONS: FunnelFormOptions = {
   paymentMakerChecker: true,
   banks: [],
@@ -94,7 +96,9 @@ beforeEach(() => {
   resetSwitchesCache();
   vi.mocked(callFunnelAction).mockReset().mockResolvedValue({});
   vi.mocked(getFunnelFormOptions).mockReset().mockResolvedValue(OPTIONS);
-  vi.mocked(getServerSwitches).mockReset().mockResolvedValue({ paymentMakerChecker: false });
+  vi.mocked(getServerSwitches)
+    .mockReset()
+    .mockResolvedValue({ ...NO_SWITCHES });
   vi.mocked(cancelUnpaidOrder).mockReset().mockResolvedValue({ cancelled: true });
 });
 
@@ -338,7 +342,7 @@ describe('the old Sales buttons', () => {
   });
 
   it('are gone while Gate A is on — and say where payment goes instead', async () => {
-    vi.mocked(getServerSwitches).mockResolvedValue({ paymentMakerChecker: true });
+    vi.mocked(getServerSwitches).mockResolvedValue({ ...NO_SWITCHES, paymentMakerChecker: true });
     renderButtons(
       <>
         <MarkPaidButton order={ORDER} onDone={vi.fn()} />
@@ -361,7 +365,7 @@ describe('the old Sales buttons', () => {
   });
 
   it('Cancel order asks for a reason while Gate A is on, and sends its code', async () => {
-    vi.mocked(getServerSwitches).mockResolvedValue({ paymentMakerChecker: true });
+    vi.mocked(getServerSwitches).mockResolvedValue({ ...NO_SWITCHES, paymentMakerChecker: true });
     const user = userEvent.setup();
     renderButtons(<CancelOrderButton order={ORDER} onDone={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Cancel order' }));

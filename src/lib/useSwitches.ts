@@ -10,7 +10,11 @@ import { useAuth } from '../auth/AuthContext';
  * existed. The server enforces each switch on its own; this only stops the app offering a button
  * the server would refuse.
  */
-const OFF: ServerSwitches = { paymentMakerChecker: false };
+const OFF: ServerSwitches = {
+  paymentMakerChecker: false,
+  fileStorage: false,
+  requireDocumentFiles: false,
+};
 
 const answers = new Map<string, Promise<ServerSwitches>>();
 
@@ -37,7 +41,13 @@ export function useSwitches(): ServerSwitches {
     }
     let cancelled = false;
     void asked.then((switches) => {
-      if (!cancelled) setResult({ paymentMakerChecker: switches.paymentMakerChecker === true });
+      if (!cancelled) {
+        setResult({
+          paymentMakerChecker: switches.paymentMakerChecker === true,
+          fileStorage: switches.fileStorage === true,
+          requireDocumentFiles: switches.requireDocumentFiles === true,
+        });
+      }
     });
     return () => {
       cancelled = true;

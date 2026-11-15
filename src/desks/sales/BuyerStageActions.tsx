@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActionModal, ActionRefused, errorText, useAction } from '../../components/ActionModal';
+import { DocumentField, useFileMissing } from '../../components/DocumentField';
 import {
   proxyAcceptAskFill,
   proxyDeclineAsk,
@@ -931,13 +932,15 @@ export function MarkBilledButton({
   skipSteps?: boolean;
 }) {
   const { hasPermission } = useAuth();
-  const { paymentMakerChecker } = useSwitches();
+  const { paymentMakerChecker, requireDocumentFiles } = useSwitches();
   const [open, setOpen] = useState(false);
   const [legOneRef, setLegOneRef] = useState('');
   const [invoiceNo, setInvoiceNo] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [value, setValue] = useState((order.totalPaise / 100).toFixed(2));
   const [ewayNo, setEwayNo] = useState('');
+  const [fileId, setFileId] = useState('');
+  const fileMissing = useFileMissing(fileId);
   const valuePaise = Math.round(Number(value) * 100);
   const submit = useAction(async (token, callNote) => {
     const fields = {
@@ -945,6 +948,7 @@ export function MarkBilledButton({
       date: new Date(date).toISOString(),
       valuePaise,
       ewayNo: ewayNo.trim(),
+      ...(fileId ? { fileId } : {}),
       callNote,
     };
     const result = skipSteps
@@ -966,7 +970,7 @@ export function MarkBilledButton({
     return null;
   }
   // Gate A: the dock records the goods and Purchase applies the result; Sales cannot skip past them.
-  if (skipSteps && paymentMakerChecker) return null;
+  if (skipSteps && (paymentMakerChecker || requireDocumentFiles)) return null;
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
@@ -980,7 +984,8 @@ export function MarkBilledButton({
           invoiceNo.trim().length > 0 &&
           ewayNo.trim().length > 0 &&
           Number.isFinite(valuePaise) &&
-          valuePaise > 0
+          valuePaise > 0 &&
+          !fileMissing
         }
         onClose={() => setOpen(false)}
         onSubmit={submit}
@@ -1036,6 +1041,12 @@ export function MarkBilledButton({
           value={ewayNo}
           onChange={(event) => setEwayNo(event.target.value)}
         />
+        <DocumentField
+          label="Marg bill (photo or PDF)"
+          purpose="marg_bill"
+          value={fileId}
+          onChange={setFileId}
+        />
       </ActionModal>
     </>
   );
@@ -1053,13 +1064,17 @@ export function DispatchButton({ order, onDone }: { order: SalesOrderRow; onDone
   const [driverMobile, setDriverMobile] = useState('');
   const [freightTerms, setFreightTerms] = useState<'prepaid' | 'to_pay'>('to_pay');
   const [freight, setFreight] = useState('0');
+  const [photoRef, setPhotoRef] = useState('');
+  const photoMissing = useFileMissing(photoRef);
   const freightAmountPaise = Math.round(Number(freight) * 100);
   const detailsOk =
-    mode === 'transport'
+    !photoMissing &&
+    (mode === 'transport'
       ? lr.trim().length > 0
-      : busNo.trim().length > 0 && driver.trim().length > 0 && driverMobile.trim().length > 0;
+      : busNo.trim().length > 0 && driver.trim().length > 0 && driverMobile.trim().length > 0);
   const submit = useAction(async (token, callNote) => {
     await dispatchOrder(token, order.soId, {
+      ...(photoRef ? { photoRef } : {}),
       mode,
       ...(mode === 'transport'
         ? { ...(transporter.trim() ? { transporter: transporter.trim() } : {}), lr: lr.trim() }
@@ -1149,6 +1164,12 @@ export function DispatchButton({ order, onDone }: { order: SalesOrderRow; onDone
             onChange={(event) => setFreight(event.target.value)}
           />
         </div>
+        <DocumentField
+          label="Photo of the LR slip or bus ticket"
+          purpose="dispatch_photo"
+          value={photoRef}
+          onChange={setPhotoRef}
+        />
       </ActionModal>
     </>
   );

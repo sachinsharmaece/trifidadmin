@@ -799,6 +799,7 @@ export function markOrderBilled(
     date: string;
     valuePaise: number;
     ewayNo: string;
+    fileId?: string;
     callNote: string;
   },
 ): Promise<{ margBillId: string; state: 'matched' | 'query' }> {
@@ -838,6 +839,7 @@ export interface DispatchOrderInput {
   busNo?: string;
   driver?: string;
   driverMobile?: string;
+  photoRef?: string;
   freightTerms: 'prepaid' | 'to_pay';
   freightAmountPaise: number;
   callNote: string;

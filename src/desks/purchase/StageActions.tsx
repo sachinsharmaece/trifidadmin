@@ -11,6 +11,7 @@ import {
   type StockQueueItem,
 } from '../../api/purchase';
 import { ActionModal, errorText, useAction } from '../../components/ActionModal';
+import { DocumentField, useFileMissing } from '../../components/DocumentField';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { Modal } from '../../components/ui/Modal';
@@ -83,11 +84,13 @@ export function RecordInvoiceButton({ po, onDone }: { po: PoStageItem; onDone: (
   const [invoiceNo, setInvoiceNo] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [ewayNo, setEwayNo] = useState('');
+  const [fileId, setFileId] = useState('');
   const submit = useAction(async (token, callNote) => {
     await recordSellerInvoice(token, po.poId, {
       invoiceNo: invoiceNo.trim(),
       date: new Date(date).toISOString(),
       ewayNo: ewayNo.trim(),
+      ...(fileId ? { fileId } : {}),
       callNote,
     });
     return `${po.poNo} billed — now in Billed.`;
@@ -129,6 +132,14 @@ export function RecordInvoiceButton({ po, onDone }: { po: PoStageItem; onDone: (
           value={ewayNo}
           onChange={(event) => setEwayNo(event.target.value)}
         />
+        <DocumentField
+          label="Seller’s bill (photo or PDF)"
+          purpose="seller_bill"
+          value={fileId}
+          onChange={setFileId}
+          neverRequired
+          hint="Optional now. Needed before he can be paid once documents are required."
+        />
       </ActionModal>
     </>
   );
@@ -152,13 +163,17 @@ export function SellerDispatchedButton({
   const [driverMobile, setDriverMobile] = useState('');
   const [freightTerms, setFreightTerms] = useState<'prepaid' | 'to_pay'>('to_pay');
   const [freight, setFreight] = useState('0');
+  const [photoRef, setPhotoRef] = useState('');
+  const photoMissing = useFileMissing(photoRef);
   const freightAmountPaise = Math.round(Number(freight) * 100);
   const detailsOk =
-    mode === 'transport'
+    !photoMissing &&
+    (mode === 'transport'
       ? lr.trim().length > 0
-      : busNo.trim().length > 0 && driver.trim().length > 0 && driverMobile.trim().length > 0;
+      : busNo.trim().length > 0 && driver.trim().length > 0 && driverMobile.trim().length > 0);
   const submit = useAction(async (token, callNote) => {
     await recordSellerDispatched(token, item.poId, {
+      ...(photoRef ? { photoRef } : {}),
       mode,
       ...(mode === 'transport'
         ? { ...(transporter.trim() ? { transporter: transporter.trim() } : {}), lr: lr.trim() }
@@ -244,6 +259,12 @@ export function SellerDispatchedButton({
             onChange={(e) => setFreight(e.target.value)}
           />
         </div>
+        <DocumentField
+          label="Photo of the LR slip or bus ticket"
+          purpose="dispatch_photo"
+          value={photoRef}
+          onChange={setPhotoRef}
+        />
       </ActionModal>
     </>
   );

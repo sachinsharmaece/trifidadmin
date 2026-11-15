@@ -30,6 +30,9 @@ interface RequestOptions {
   // session did not extend beyond its own new proxy endpoints) — see
   // CHANGELOG.md.
   idempotencyKey?: string;
+  // Funnel Phase 6 — send these bytes as the body as they are (a file), under this type, instead of JSON.
+  rawBody?: Blob;
+  rawContentType?: string;
 }
 
 /**
@@ -63,12 +66,15 @@ async function apiFetchEnvelope<T>(path: string, options: RequestOptions): Promi
       method: options.method ?? 'GET',
       credentials: 'include', // sends the httpOnly refresh-token cookie
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': options.rawBody
+          ? (options.rawContentType ?? 'application/octet-stream')
+          : 'application/json',
         ...(options.accessToken ? { Authorization: `Bearer ${options.accessToken}` } : {}),
         ...(options.reauthToken ? { 'X-Reauth-Token': options.reauthToken } : {}),
         ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.rawBody ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
     });
   } catch {
     throw new ApiError({

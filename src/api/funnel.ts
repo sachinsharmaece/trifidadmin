@@ -233,6 +233,10 @@ export function getFunnelFormOptions(accessToken: string): Promise<FunnelFormOpt
 /** The server switches a screen needs to know about (booleans only). Off unless the server says on. */
 export interface ServerSwitches {
   paymentMakerChecker: boolean;
+  /** Funnel Phase 6 — can the server keep uploaded files at all? (Not in production, for now.) */
+  fileStorage: boolean;
+  /** Funnel Phase 6 — is a bill / Marg bill / dispatch photo required? Never true where files cannot be kept. */
+  requireDocumentFiles: boolean;
 }
 
 export function getServerSwitches(accessToken: string): Promise<ServerSwitches> {

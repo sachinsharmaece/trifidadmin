@@ -592,51 +592,10 @@ export function getBilledQueue(accessToken: string): Promise<PoStageItem[]> {
   return apiFetch('/staff/purchase/billed', { accessToken });
 }
 
-/**
- * 3 Nov (My view sheet) — what the printed purchase order shows. The server only supplies the data
- * (the seller's own rate and amounts, never a buyer's); the PDF itself is made in the browser.
- */
-export interface PoPrintLine {
-  brand: string;
-  packLabel: string;
-  boxes: number;
-  baseUnit: 'LTR' | 'KG' | 'PC';
-  baseUnitsPerBox: number;
-  /** Per base unit (litre, kg or piece), GST included. */
-  ratePaise: number;
-  /** Boxes × units per box × rate, GST included. */
-  totalPaise: number;
-}
-
-export interface PoPrintDto {
-  poNo: string;
-  releasedAt: string;
-  company: { name: string; addressLines: string[]; gstin: string };
-  seller: { firm: string; gstin: string | null; addressLines: string[] };
-  lines: PoPrintLine[];
-  taxablePaise: number;
-  gst: {
-    ratePercent: number;
-    kind: 'intra_state' | 'inter_state';
-    cgstPaise: number;
-    sgstPaise: number;
-    igstPaise: number;
-  };
-  totalPaise: number;
-  /** The seller's same-day dispatch line: his cut-off time on the day the PO released (BR-173/BR-174). */
-  dispatchBy: string;
-  /** Empty until the terms text is supplied; the PDF then has no terms section. */
-  terms: string[];
-}
-
-export function getPoPrintData(accessToken: string, poId: string): Promise<PoPrintDto> {
-  return apiFetch(`/staff/purchase/pos/${encodeURIComponent(poId)}/print`, { accessToken });
-}
-
 export function recordSellerInvoice(
   accessToken: string,
   poId: string,
-  input: { invoiceNo: string; date: string; ewayNo: string; callNote: string },
+  input: { invoiceNo: string; date: string; ewayNo: string; fileId?: string; callNote: string },
 ): Promise<{ recorded: true }> {
   return apiFetch(`/staff/purchase/pos/${poId}/invoice`, {
     method: 'POST',
@@ -652,6 +611,7 @@ export interface SellerDispatchedInput {
   busNo?: string;
   driver?: string;
   driverMobile?: string;
+  photoRef?: string;
   freightTerms: 'prepaid' | 'to_pay';
   freightAmountPaise: number;
   callNote: string;

@@ -1,4 +1,5 @@
 import type { FunnelFormOptions, FunnelRow, FunnelRowAction } from '../../api/funnel';
+import type { FilePurpose } from '../../api/files';
 import { orderedLeakReasons } from '../../lib/useFormOptions';
 
 /**
@@ -11,7 +12,8 @@ import { orderedLeakReasons } from '../../lib/useFormOptions';
  * pile confirmation, a dispatch…) is not copied here; it opens that screen.
  */
 
-export type FieldKind = 'text' | 'textarea' | 'number' | 'date' | 'checkbox' | 'rupees' | 'select';
+export type FieldKind =
+  'text' | 'textarea' | 'number' | 'date' | 'checkbox' | 'rupees' | 'select' | 'file';
 
 export interface FormField {
   name: string;
@@ -21,6 +23,8 @@ export interface FormField {
   hint?: string;
   /** For a `select`: the choices, as the server listed them. */
   options?: Array<{ value: string; label: string }>;
+  /** For a `file`: what the document is for (decides who may open it). */
+  purpose?: FilePurpose;
 }
 
 export type FormValues = Record<string, string | boolean>;
@@ -90,6 +94,83 @@ const open = (label: string, to: (row: ActionRowContext) => string): DeskLink =>
  * Handling by action key. Where one action has a different handling per kind of row (a buyer's
  * yes on an ask needs his choice of quotes; on a pile deal it does not), use `forKind`.
  */
+/** Funnel Phase 6 — can the server keep files, and are they required? Without storage no upload is offered. */
+export interface FileSettings {
+  available: boolean;
+  required: boolean;
+}
+const NO_FILES: FileSettings = { available: false, required: false };
+
+/** The seller's bill: his invoice number, date and e-way bill, and the bill itself as a file when files can be kept. */
+function sellerBilledForm(files: FileSettings): InlineForm {
+  const fields: FormField[] = [
+    { name: 'invoiceNo', label: 'Seller’s invoice number', kind: 'text', required: true },
+    { name: 'date', label: 'Invoice date', kind: 'date', required: true },
+    { name: 'ewayNo', label: 'E-way bill number', kind: 'text', required: true },
+  ];
+  if (files.available) {
+    fields.push({
+      name: 'fileId',
+      label: 'Seller’s bill (photo or PDF)',
+      kind: 'file',
+      purpose: 'seller_bill',
+      hint: files.required
+        ? 'Needed before he can be paid. You can also attach it later.'
+        : 'Optional. You can also attach it later.',
+    });
+  }
+  fields.push(callNote);
+  return {
+    type: 'form',
+    submitLabel: 'Seller has billed',
+    fields,
+    build: (values) => ({
+      invoiceNo: text(values, 'invoiceNo'),
+      date: text(values, 'date'),
+      ewayNo: text(values, 'ewayNo'),
+      ...(text(values, 'fileId') ? { fileId: text(values, 'fileId') } : {}),
+      callNote: text(values, 'callNote'),
+    }),
+  };
+}
+
+/** The Marg bill: the number, date, value (within ₹5 of the order) and e-way bill, and the bill as a file. */
+function margBillForm(files: FileSettings): InlineForm {
+  const fields: FormField[] = [
+    { name: 'margInvoiceNo', label: 'Marg invoice number', kind: 'text', required: true },
+    { name: 'date', label: 'Invoice date', kind: 'date', required: true },
+    {
+      name: 'value',
+      label: 'Invoice value (₹)',
+      kind: 'rupees',
+      required: true,
+      hint: 'Must match the order within ₹5.',
+    },
+    { name: 'ewayNo', label: 'E-way bill number', kind: 'text', required: true },
+  ];
+  if (files.available) {
+    fields.push({
+      name: 'fileId',
+      label: 'Marg bill (photo or PDF)',
+      kind: 'file',
+      purpose: 'marg_bill',
+      required: files.required,
+    });
+  }
+  return {
+    type: 'form',
+    submitLabel: 'Key the Marg bill',
+    fields,
+    build: (values) => ({
+      margInvoiceNo: text(values, 'margInvoiceNo'),
+      date: text(values, 'date'),
+      valuePaise: Math.round(Number(values.value) * 100),
+      ewayNo: text(values, 'ewayNo'),
+      ...(text(values, 'fileId') ? { fileId: text(values, 'fileId') } : {}),
+    }),
+  };
+}
+
 const INLINE: Record<string, ActionHandling> = {
   raise_inquiry: {
     type: 'form',
@@ -134,22 +215,7 @@ const INLINE: Record<string, ActionHandling> = {
     }),
   },
   b6_leak: noteOnly('He dropped out', true),
-  seller_billed: {
-    type: 'form',
-    submitLabel: 'Seller has billed',
-    fields: [
-      { name: 'invoiceNo', label: 'Seller’s invoice number', kind: 'text', required: true },
-      { name: 'date', label: 'Invoice date', kind: 'date', required: true },
-      { name: 'ewayNo', label: 'E-way bill number', kind: 'text', required: true },
-      callNote,
-    ],
-    build: (values) => ({
-      invoiceNo: text(values, 'invoiceNo'),
-      date: text(values, 'date'),
-      ewayNo: text(values, 'ewayNo'),
-      callNote: text(values, 'callNote'),
-    }),
-  },
+  seller_billed: sellerBilledForm({ available: false, required: false }),
   dock_goods_in: {
     type: 'form',
     submitLabel: 'The goods are here',
@@ -177,28 +243,7 @@ const INLINE: Record<string, ActionHandling> = {
       ...(text(values, 'notes') ? { notes: text(values, 'notes') } : {}),
     }),
   },
-  marg_bill: {
-    type: 'form',
-    submitLabel: 'Key the Marg bill',
-    fields: [
-      { name: 'margInvoiceNo', label: 'Marg invoice number', kind: 'text', required: true },
-      { name: 'date', label: 'Invoice date', kind: 'date', required: true },
-      {
-        name: 'value',
-        label: 'Invoice value (₹)',
-        kind: 'rupees',
-        required: true,
-        hint: 'Must match the order within ₹5.',
-      },
-      { name: 'ewayNo', label: 'E-way bill number', kind: 'text', required: true },
-    ],
-    build: (values) => ({
-      margInvoiceNo: text(values, 'margInvoiceNo'),
-      date: text(values, 'date'),
-      valuePaise: Math.round(Number(values.value) * 100),
-      ewayNo: text(values, 'ewayNo'),
-    }),
-  },
+  marg_bill: margBillForm({ available: false, required: false }),
   delivery_confirmed: noteOnly('Delivery confirmed'),
 };
 
@@ -301,6 +346,7 @@ export function handlingFor(
   action: Pick<FunnelRowAction, 'key'> & Partial<Pick<FunnelRowAction, 'call'>>,
   row: Pick<FunnelRow, 'kind'>,
   options: FunnelFormOptions | null = null,
+  files: FileSettings = NO_FILES,
 ): ActionHandling | null {
   if (action.key === 'buyer_yes') {
     return row.kind === 'ask' ? BUYER_YES_ASK : buyerWord('He says yes');
@@ -319,6 +365,8 @@ export function handlingFor(
   if (action.key === 'b6_leak' && options?.paymentMakerChecker) {
     return codedDropOutForm(options);
   }
+  if (action.key === 'seller_billed') return sellerBilledForm(files);
+  if (action.key === 'marg_bill') return margBillForm(files);
   return INLINE[action.key] ?? DESK[action.key] ?? null;
 }
 

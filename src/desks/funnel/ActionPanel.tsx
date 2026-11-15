@@ -4,7 +4,9 @@ import { callFunnelAction, type FunnelRowAction } from '../../api/funnel';
 import { ApiError } from '../../api/errors';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/ui/Button';
+import { FileUpload } from '../../components/FileUpload';
 import { useFormOptions } from '../../lib/useFormOptions';
+import { useSwitches } from '../../lib/useSwitches';
 import {
   handlingFor,
   initialValues,
@@ -33,6 +35,18 @@ function FieldInput({
   onChange: (value: string | boolean) => void;
 }) {
   const id = useId();
+  if (field.kind === 'file') {
+    return (
+      <FileUpload
+        label={field.label}
+        purpose={field.purpose ?? 'general'}
+        value={String(value)}
+        onChange={onChange}
+        required={field.required}
+        hint={field.hint}
+      />
+    );
+  }
   if (field.kind === 'checkbox') {
     return (
       <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-base text-slate-800">
@@ -181,6 +195,8 @@ export function ActionPanel({
   onActed: (action: FunnelRowAction) => Promise<void>;
 }) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const switches = useSwitches();
+  const files = { available: switches.fileStorage, required: switches.requireDocumentFiles };
   // The bank list and the drop-out reasons are read only when a live action that uses them is here.
   const form = useFormOptions(
     model.actions.some((a) => a.state === 'live' && NEEDS_FORM_OPTIONS.has(a.key)),
@@ -191,7 +207,7 @@ export function ActionPanel({
   return (
     <ul className="flex min-w-0 flex-col gap-3">
       {model.actions.map((action) => {
-        const handling = handlingFor(action, { kind: model.ctx.kind }, form.options);
+        const handling = handlingFor(action, { kind: model.ctx.kind }, form.options, files);
         // Its form is drawn from the options: hold the button for the moment they take to arrive.
         const waitingForOptions = NEEDS_FORM_OPTIONS.has(action.key) && form.status === 'loading';
         if (action.state === 'live' && handling?.type === 'desk') {
