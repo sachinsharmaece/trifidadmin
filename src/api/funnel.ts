@@ -76,7 +76,8 @@ export interface FunnelRow {
     lotBaseUnits: number | null;
   };
   money: FunnelMoney | null;
-  due: { kind: string; at: string; late: boolean } | null;
+  /** `label` is the clock's name in words, from the server — the app keeps no list of its own. */
+  due: { kind: string; label: string; at: string; late: boolean } | null;
   late: boolean;
   tags: string[];
   detail: string | null;

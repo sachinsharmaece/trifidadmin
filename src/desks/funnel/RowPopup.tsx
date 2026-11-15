@@ -2,7 +2,7 @@ import type { FunnelRowAction } from '../../api/funnel';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { ActionPanel } from './ActionPanel';
-import { DUE_KIND_LABEL, dueText, tagText } from './format';
+import { dueText, tagText } from './format';
 import type { PopupModel } from './popupModel';
 
 /**
@@ -50,7 +50,7 @@ export function RowPopup({
             <p
               className={`text-sm break-words ${model.due.late ? 'font-semibold text-danger-600' : 'text-slate-700'}`}
             >
-              {DUE_KIND_LABEL[model.due.kind] ?? model.due.kind}: {dueText(model.due)}
+              {model.due.label}: {dueText(model.due)}
             </p>
           )}
           {model.detail && <p className="text-sm break-words text-slate-700">{model.detail}</p>}

@@ -43,17 +43,6 @@ export function dueText(due: { at: string; late: boolean }, now: number = Date.n
   return due.late ? `${span} overdue` : `due in ${span}`;
 }
 
-/** What the clock on a row is a clock of, in words. */
-export const DUE_KIND_LABEL: Record<string, string> = {
-  ask_life: 'Ask life',
-  buyer_hold: 'Buyer’s hold',
-  payment_window: 'Payment window',
-  delivery_window: 'Delivery window',
-  confirm_chase: 'Seller’s confirm chase',
-  stock_hold: 'Seller’s stock hold',
-  dispatch_due: 'Dispatch due',
-};
-
 /** A tag such as `waiting_for_marg_bill` as a person reads it. */
 export const tagText = (tag: string): string => humanizeCode(tag);
 

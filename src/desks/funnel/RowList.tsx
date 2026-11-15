@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { DUE_KIND_LABEL, dueText, tagText } from './format';
+import { dueText, tagText } from './format';
 import type { PopupModel } from './popupModel';
 
 export interface RowEntry {
@@ -58,7 +58,7 @@ export function RowList({
                   <span
                     className={`text-sm break-words ${model.due.late ? 'font-semibold text-danger-600' : 'text-slate-600'}`}
                   >
-                    {DUE_KIND_LABEL[model.due.kind] ?? model.due.kind}: {dueText(model.due)}
+                    {model.due.label}: {dueText(model.due)}
                   </span>
                 )}
                 {model.tags.slice(0, 2).map((tag) => (

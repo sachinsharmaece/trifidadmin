@@ -65,7 +65,12 @@ const accountsRow = (): AccountsQueueRow => ({
     },
     orderTotalPaise: 8400000,
   },
-  due: { kind: 'payment_window', at: '2026-11-14T08:00:00.000Z', late: true },
+  due: {
+    kind: 'payment_window',
+    label: 'Payment window',
+    at: '2026-11-14T08:00:00.000Z',
+    late: true,
+  },
   late: true,
   tags: ['payment_claim_allocated'],
   detail: null,

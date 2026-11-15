@@ -432,6 +432,40 @@ describe('the actions', () => {
   });
 });
 
+describe('a clock the Controller has switched on (Phase 4)', () => {
+  it("names itself in the server's words, in red once it has run out, on the row and in the popup", async () => {
+    const user = userEvent.setup();
+    const at = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    vi.mocked(getFunnelRows).mockResolvedValue(
+      rowsOf('b4', 'Send confirmation', [
+        row('ask:7', {
+          late: true,
+          due: { kind: 'chase_by', label: 'Chase by', at, late: true },
+          actions: [],
+        }),
+      ]),
+    );
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /Send confirmation/ }));
+    const summary = await screen.findByRole('button', { name: /Sharma Traders/ });
+    const onRow = within(summary).getByText(/Chase by: 3 hours overdue/);
+    expect(onRow.className).toMatch(/text-danger-600/);
+    await user.click(summary);
+    const popup = screen.getByRole('region', { name: /Details of/ });
+    expect(within(popup).getByText(/Chase by: 3 hours overdue/).className).toMatch(
+      /text-danger-600/,
+    );
+  });
+
+  it('shows no time at all on a row whose stage has no clock', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: /Send confirmation/ }));
+    const summary = await screen.findByRole('button', { name: /Sharma Traders/ });
+    expect(within(summary).queryByText(/overdue|due in/)).toBeNull();
+  });
+});
+
 describe('party search', () => {
   it('finds a buyer by name and offers him', async () => {
     const user = userEvent.setup();
