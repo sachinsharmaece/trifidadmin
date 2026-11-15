@@ -227,6 +227,8 @@ function idempotencyKey(): string {
 export interface SellerCataloguePackItem {
   skuId: string;
   packLabel: string;
+  /** Base units in a box — what an ex-works quote's landing cost is spread over (Funnel Phase 7). */
+  baseUnitsPerBox: number;
   skuState: string;
   listed: boolean;
   listingRatePaise: number | null;

@@ -16,6 +16,7 @@ import { Input, Select, Textarea } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { DevNote } from '../../components/dev/DevNote';
 import { listBlockedReason } from './listBlockedReason';
+import { landingRatePaise, rupeesToPaise } from '../../lib/landingRate';
 import { FormActions } from '../../components/ui/FormActions';
 
 /**
@@ -171,6 +172,20 @@ function ListingForm({
   const [rateRupeesText, setRateRupeesText] = useState('');
   const parsedRatePaise =
     rateRupeesText.trim() === '' ? null : Math.round(Number(rateRupeesText) * 100);
+  // Funnel Phase 7 — a rate is either typed (FOR Indore) or built from an ex-works rate plus what it
+  // costs to land one box. The landing rate is worked out, never typed.
+  const [rateMode, setRateMode] = useState<'for' | 'ex'>('for');
+  const [exRupeesText, setExRupeesText] = useState('');
+  const [colRupeesText, setColRupeesText] = useState('');
+  const exPaise = rupeesToPaise(exRupeesText);
+  const colPaise = rupeesToPaise(colRupeesText);
+  const unitsPerBox = packs.find((p) => p.skuId === skuId)?.baseUnitsPerBox ?? null;
+  const exOk = exPaise !== null && exPaise > 0;
+  const colOk = colPaise !== null && colPaise >= 0;
+  const landingPaise =
+    exOk && colOk && unitsPerBox !== null && unitsPerBox > 0
+      ? landingRatePaise(exPaise, colPaise, unitsPerBox)
+      : null;
   const [expiryBand, setExpiryBand] = useState<'over12' | 'under12'>('over12');
   const [moqExact, setMoqExact] = useState('');
   const [deliveryBand, setDeliveryBand] = useState<'48h' | '2-5d'>('48h');
@@ -189,8 +204,16 @@ function ListingForm({
     event.preventDefault();
     const pack = packs.find((p) => p.skuId === skuId);
     if (!pack) return;
-    if (parsedRatePaise === null || Number.isNaN(parsedRatePaise) || parsedRatePaise <= 0) {
-      setError('Enter the rate in rupees, e.g. 280.00.');
+    if (rateMode === 'for') {
+      if (parsedRatePaise === null || Number.isNaN(parsedRatePaise) || parsedRatePaise <= 0) {
+        setError('Enter the rate in rupees, e.g. 280.00.');
+        return;
+      }
+    } else if (!exOk) {
+      setError('Enter the ex-works rate in rupees, e.g. 270.00.');
+      return;
+    } else if (!colOk) {
+      setError('Enter the landing cost per box in rupees (0 if there is none).');
       return;
     }
     setError(null);
@@ -205,7 +228,9 @@ function ListingForm({
             lines: [
               {
                 skuId,
-                ratePaise: parsedRatePaise,
+                ...(rateMode === 'for'
+                  ? { ratePaise: parsedRatePaise! }
+                  : { rateType: 'ex' as const, exRatePaise: exPaise!, colPerBoxPaise: colPaise! }),
                 expiryBand,
                 moqExact: Number(moqExact),
                 deliveryBand,
@@ -223,6 +248,9 @@ function ListingForm({
       // second, identical submit. Reset back to the form's own defaults.
       setSkuId(packs.length === 1 ? packs[0]!.skuId : '');
       setRateRupeesText('');
+      setRateMode('for');
+      setExRupeesText('');
+      setColRupeesText('');
       setExpiryBand('over12');
       setMoqExact('');
       setDeliveryBand('48h');
@@ -316,21 +344,99 @@ function ListingForm({
             </option>
           ))}
         </Select>
-        <Input
-          id="el-rate"
-          label="Rate, FOR Indore (₹)"
-          type="number"
-          min={0.01}
-          step={0.01}
-          value={rateRupeesText}
-          onChange={(e) => setRateRupeesText(e.target.value)}
-          hint={
-            parsedRatePaise !== null && !Number.isNaN(parsedRatePaise) && parsedRatePaise > 0
-              ? `Saves as ₹${(parsedRatePaise / 100).toFixed(2)} — check this matches what he quoted before you submit.`
-              : 'Enter the rupee figure he quoted on the phone, e.g. 280.00.'
-          }
-          required
-        />
+        <div className="col-span-full" role="radiogroup" aria-label="How he quoted the rate">
+          <p className="mb-1 text-sm font-medium text-slate-700">How he quoted the rate</p>
+          <div className="inline-flex min-h-11 overflow-hidden rounded-md border border-slate-300">
+            {(
+              [
+                ['for', 'FOR Indore'],
+                ['ex', 'Ex-works + landing cost'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={rateMode === mode}
+                onClick={() => setRateMode(mode)}
+                className={`min-h-11 px-4 py-2 text-sm font-medium ${
+                  rateMode === mode
+                    ? 'bg-brand-600 text-white'
+                    : 'bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {rateMode === 'for' ? (
+          <Input
+            id="el-rate"
+            label="Rate, FOR Indore (₹)"
+            type="number"
+            min={0.01}
+            step={0.01}
+            value={rateRupeesText}
+            onChange={(e) => setRateRupeesText(e.target.value)}
+            hint={
+              parsedRatePaise !== null && !Number.isNaN(parsedRatePaise) && parsedRatePaise > 0
+                ? `Saves as ₹${(parsedRatePaise / 100).toFixed(2)} — check this matches what he quoted before you submit.`
+                : 'Enter the rupee figure he quoted on the phone, e.g. 280.00.'
+            }
+            required
+          />
+        ) : (
+          <>
+            <Input
+              id="el-ex"
+              label="Ex-works rate (₹ per unit)"
+              type="number"
+              min={0.01}
+              step={0.01}
+              value={exRupeesText}
+              onChange={(e) => setExRupeesText(e.target.value)}
+              hint="The rate at his works, before it is brought to Indore."
+              required
+            />
+            <Input
+              id="el-col"
+              label="Landing cost per box (₹)"
+              type="number"
+              min={0}
+              step={0.01}
+              value={colRupeesText}
+              onChange={(e) => setColRupeesText(e.target.value)}
+              hint="Freight and anything else to land one box in Indore. Enter 0 if there is none."
+              required
+            />
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Landing rate"
+              className="col-span-full rounded-md border border-slate-200 bg-slate-50 p-3"
+            >
+              <p className="text-sm font-medium text-slate-700">Landing rate, FOR Indore</p>
+              {landingPaise !== null ? (
+                <>
+                  <p className="text-lg font-semibold text-slate-900">
+                    ₹{(landingPaise / 100).toFixed(2)} per unit
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    ₹{(exPaise! / 100).toFixed(2)} + ₹{(colPaise! / 100).toFixed(2)} ÷ {unitsPerBox}{' '}
+                    units in a box. Worked out for you — this is what is saved.
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-slate-500">
+                  {unitsPerBox === null
+                    ? 'Pick the pack first, then enter both figures.'
+                    : 'Enter both figures and it is worked out for you.'}
+                </p>
+              )}
+            </div>
+          </>
+        )}
         <Select
           id="el-expiry"
           label="Expiry"

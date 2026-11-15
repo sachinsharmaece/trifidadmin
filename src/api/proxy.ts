@@ -215,7 +215,12 @@ export function proxyRejectPromotion(
 
 export interface ProxyCreateListingLineInput {
   skuId: string;
-  ratePaise: number;
+  /** FOR mode: the typed landing rate. Leave out in Ex mode — the server works it out. */
+  ratePaise?: number;
+  /** Funnel Phase 7 — 'ex' sends an ex-works rate and the cost of landing a box instead of a rate. */
+  rateType?: 'for' | 'ex';
+  exRatePaise?: number;
+  colPerBoxPaise?: number;
   expiryBand: 'over12' | 'under12';
   expiryExact?: string;
   moqExact?: number;

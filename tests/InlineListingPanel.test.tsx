@@ -34,6 +34,7 @@ afterEach(() => vi.useRealTimers());
 const pack = (skuId: string, packLabel: string, extra: object = {}) => ({
   skuId,
   packLabel,
+  baseUnitsPerBox: 20,
   skuState: 'live',
   listed: false,
   listingRatePaise: null,

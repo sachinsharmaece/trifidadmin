@@ -56,6 +56,7 @@ beforeEach(() => {
             {
               skuId: 'k1',
               packLabel: '1 LTR',
+              baseUnitsPerBox: 20,
               skuState: 'live',
               listed: false,
               listingRatePaise: null,
